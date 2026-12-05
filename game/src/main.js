@@ -122,7 +122,6 @@ const Audio = (() => {
     }
   };
 })();
-
 const State = {
   screen: 'TITLE',
   score: 0,
@@ -396,7 +395,6 @@ function nextWord() {
   State.running = true;
   requestAnimationFrame(gameLoop);
 }
-
 function wordLengthForLevel() {
   const maxLen = Math.min(8, State.level + 3);
   return RNG.bool(0.7) ? maxLen : Math.max(4, maxLen - 1);
@@ -495,10 +493,13 @@ function defused() {
   State.streak++;
   if (State.streak > State.bestStreak) State.bestStreak = State.streak;
   if (State.score > State.best) { State.best = State.score; saveBestScore(); }
+  // Level-up first: it bumps State.level, and updateHUD() must show the
+  // new level right away (previously updateHUD ran first, so the HUD lagged
+  // one defusal behind).
+  showLevelUpIfNeeded();
   updateHUD();
   Audio.success();
   confettiBurst();
-  showLevelUpIfNeeded();
   setTimeout(() => {
     if (State.clusterMode && State.clusterIndex < State.clusterWords.length - 1) {
       State.clusterIndex++;
@@ -556,7 +557,6 @@ function wrongGuess() {
     DOM.bombBody.classList.remove('shake');
   }, 400);
 }
-
 function showBonusWire() {
   State.running = false;
   State.bonusPending = true;
@@ -589,7 +589,7 @@ function snipWire(index) {
 
   let msg = wire.msg;
   if (wire.type === 'time') State.bonusFuseBonus = wire.value;
-  else if (wire.type === 'points') { State.score += wire.value; updateHUD(); }
+  else if (wire.type === 'points') { State.score += wire.value; if (State.score > State.best) { State.best = State.score; saveBestScore(); } updateHUD(); }
   else if (wire.type === 'dud') State.bonusFuseBonus = wire.value;
 
   DOM.bonusResult.innerHTML = `<span class="bonus-msg">${msg}</span>`;
@@ -633,7 +633,6 @@ function updateFuseBar() {
     Audio.tick();
   }
 }
-
 function boom() {
   State.running = false;
   State.lives--;
