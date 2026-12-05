@@ -147,6 +147,7 @@ const State = {
   clusterWords: [],
   clusterIndex: 0,
   bonusPending: false,
+  bonusFuseBonus: 0,
   bonusWires: [],
   shotMode: null,
   shotSeed: 1,
@@ -322,6 +323,11 @@ function parseShotParams() {
 
 function startGame() {
   Audio.init();
+  if (!State.shotMode) {
+    // Fresh random seed each game so the word order isn't fixed.
+    // (Shot mode keeps its explicit seed for reproducible captures.)
+    RNG.setSeed((Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0);
+  }
   State.score = 0;
   State.level = 1;
   State.lives = 3;
@@ -373,6 +379,12 @@ function nextWord() {
     State.targetWord = pickWord(len);
     State.scrambled = scramble(State.targetWord);
     State.fuseMax = getFuseForLength(State.targetWord.length);
+  }
+
+  // Apply any pending bonus-wire time (+5s / -2s) to this fuse, once.
+  if (State.bonusFuseBonus) {
+    State.fuseMax = Math.max(3, State.fuseMax + State.bonusFuseBonus);
+    State.bonusFuseBonus = 0;
   }
 
   State.fuseTime = State.fuseMax;
@@ -492,9 +504,10 @@ function defused() {
       State.clusterIndex++;
       State.targetWord = State.clusterWords[State.clusterIndex].word;
       State.scrambled = State.clusterWords[State.clusterIndex].scrambled;
-      State.fuseMax = getFuseForLength(State.targetWord.length);
-      State.fuseTime = State.fuseMax;
-      State.fuseStart = performance.now();
+      // Cluster bomb: BOTH words share the one fuse — fuseMax/fuseStart are
+      // left untouched, so the fuse keeps burning from where word 1 left it
+      // (including the celebration pause above).
+      State.fuseTime = Math.max(0, State.fuseMax - (performance.now() - State.fuseStart) / 1000);
       State.placed = [];
       State.available = State.scrambled.split('');
       renderWordUI();
@@ -529,7 +542,11 @@ function updateClusterIndicator() {
 }
 
 function wrongGuess() {
-  State.fuseTime = Math.max(0, State.fuseTime - 1);
+  // Burn 1s off the fuse by shifting the fuse start back: gameLoop derives
+  // fuseTime from fuseStart every frame, so a direct decrement would be
+  // overwritten on the next frame.
+  State.fuseStart -= 1000;
+  State.fuseTime = Math.max(0, State.fuseMax - (performance.now() - State.fuseStart) / 1000);
   updateFuseBar();
   $$('#answer-slots .slot').forEach(s => s.classList.add('shake'));
   DOM.bombBody.classList.add('shake');
@@ -549,8 +566,8 @@ function showBonusWire() {
     { type: 'points', value: 50, msg: '+50 bonus points!' },
     { type: 'dud', value: -2, msg: 'DUD! -2 seconds on next fuse!' }
   ];
-  RNG.shuffle(outcomes);
-  State.bonusWires = colors.map((color, i) => ({ color, ...outcomes[i] }));
+  const shuffledOutcomes = RNG.shuffle(outcomes);
+  State.bonusWires = colors.map((color, i) => ({ color, ...shuffledOutcomes[i] }));
 
   DOM.wireButtons.innerHTML = '';
   State.bonusWires.forEach((wire, i) => {
@@ -582,6 +599,10 @@ function snipWire(index) {
   setTimeout(() => {
     State.bonusPending = false;
     State.bonusFuseBonus = State.bonusFuseBonus || 0;
+    // Return to the playing screen — without this the bonus overlay stays
+    // up forever and the game loop (which only runs on PLAYING) never
+    // resumes, so the snipped wire's time bonus could never take effect.
+    showScreen('PLAYING');
     nextWord();
   }, 1500);
 }
