@@ -38,7 +38,7 @@ html, body { height: 100%; width: 100%; overflow: hidden; font-family: system-ui
 
 .bomb-area { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 16px 0; }
 .bomb-container { position: relative; display: flex; flex-direction: column; align-items: center; }
-.fuse-bar-container { width: 100%; max-width: 400px; height: 14px; background: #1a2540; border: 2px solid #2a3f6e; border-radius: 7px; overflow: hidden; position: relative; box-shadow: inset 0 2px 6px rgba(0,0,0,0.5); }
+.fuse-bar-container { width: min(400px, 85vw); height: 14px; background: #1a2540; border: 2px solid #2a3f6e; border-radius: 7px; overflow: hidden; position: relative; box-shadow: inset 0 2px 6px rgba(0,0,0,0.5); }
 .fuse-bar { height: 100%; background: linear-gradient(90deg, #ff6b35, #ffd93d, #6bcb77); border-radius: 5px; transition: width 0.1s linear; position: relative; box-shadow: 0 0 12px #ff6b35; }
 .fuse-bar.critical { animation: pulse-red 0.5s ease-in-out infinite; background: linear-gradient(90deg, #e74c3c, #ff6b35); box-shadow: 0 0 20px #e74c3c; }
 .fuse-spark { position: absolute; top: -4px; width: 10px; height: 22px; background: radial-gradient(circle, #fff 0%, #ffd93d 40%, #ff6b35 80%, transparent 100%); border-radius: 50%; transform: translateX(-50%); filter: drop-shadow(0 0 6px #ffd93d); animation: spark-flicker 0.1s ease-in-out infinite alternate; pointer-events: none; }
@@ -107,9 +107,15 @@ body.screen-shake { animation: screen-shake 0.6s ease-in-out; }
 
 @media (max-width: 700px) {
   .slot, .tile { width: 48px; height: 52px; font-size: 22px; }
-  .fuse-bar-container { max-width: 300px; }
+  .fuse-bar-container { width: min(300px, 85vw); }
   .title-bomb { font-size: 60px; }
   .bonus-title { font-size: 22px; }
   .gameover-title { font-size: 28px; }
   .wire-btn { width: 56px; height: 56px; font-size: 22px; }
+}
+
+/* Small-screen fit (packaging only): let tall screens scroll so no control is clipped */
+@media (max-width: 700px), (max-height: 560px) {
+  html, body { overflow-y: auto; overflow-x: hidden; }
+  #game { height: auto; min-height: 100%; justify-content: flex-start; }
 }
